@@ -3,19 +3,6 @@ import requests
 import numpy as np
 import pandas as pd
 import streamlit as st
-
-BASE = "https://api.gateio.ws/api/v4"
-QUOTE = "USDT"
-TIMEOUT = 15
-EXCLUDE_BASES = {
-    "USDT", "USDC", "BUSD", "TUSD", "FDUSD", "DAI", "USDE", "USDD",
-    "USTC", "EURT", "PAXG", "XAUT"
-}
-
-st.set_page_config(page_title="Signal Crypto AI V4", page_icon="📊", layout="wide")
-st.title("📊 Signal Crypto AI V4")
-st.caption("Gate.io • Market scanner multi-timeframe • 4H utama, konfirmasi 1H dan 15M")
-
 @st.cache_data(ttl=60)
 def get_pairs():
     r = requests.get(f"{BASE}/spot/currency_pairs", timeout=TIMEOUT)

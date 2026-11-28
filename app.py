@@ -1,3 +1,8 @@
+import time
+import requests
+import numpy as np
+import pandas as pd
+import streamlit as st
 @st.cache_data(ttl=45)
 def candles(pair, interval, limit=220):
     # isi fungsi candlesst.cache_data(ttl=45)

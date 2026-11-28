@@ -1,91 +1,4 @@
-import time
-import requests
-import numpy as np
-import pandas as pd
-import streamlit as st
-
-BASE = "https://api.gateio.ws/api/v4"
-QUOTE = "USDT"
-TIMEOUT = 15
-EXCLUDE_BASES = {
-    "USDT", "USDC", "BUSD", "TUSD", "FDUSD", "DAI", "USDE", "USDD",
-    "USTC", "EURT", "PAXG", "XAUT"
-}
-
-st.set_page_config(page_title="Signal Crypto AI V4", page_icon="📊", layout="wide")
-st.title("📊 Signal Crypto AI V4")
-st.caption("Gate.io • Market scanner multi-timeframe • 4H utama, konfirmasi 1H dan 15M")
-
-@st.cache_data(ttl=60)
-def get_pairs():
-    r = requests.get(f"{BASE}/spot/currency_pairs", timeout=TIMEOUT)
-    r.raise_for_status()
-    data = r.json()
-    pairs = []
-    for x in data:
-        name = x.get("id", "")
-        if not name.endswith("_USDT") or x.get("trade_status") != "tradable":
-            continue
-        base = name[:-5].upper()
-        if base in EXCLUDE_BASES or any(tag in base for tag in ("3L", "3S", "5L", "5S")):
-            continue
-        # Filter common fiat/stablecoin and tokenized-asset symbols
-        if base.endswith(("USD", "EUR", "GBP")) or base.startswith(("WB", "ST")) and base in {"WBTC"}:
-            continue
-        pairs.append(name)
-    return sorted(set(pairs))
-
-@st.cache_data(ttl=45)
-def candles(pair, interval, limit=220):
-    r = requests.get(
-        f"{BASE}/spot/candlesticks",
-        params={"currency_pair": pair, "interval": interval, "limit": limit},
-        timeout=TIMEOUT,
-    )
-    r.raise_for_status()
-    raw = r.json()
-    # Gate response: [timestamp, volume, close, high, low, open]
-    df = pd.DataFrame(raw, columns=["ts", "volume", "close", "high", "low", "open"])
-    for c in ["volume", "close", "high", "low", "open"]:
-        df[c] = pd.to_numeric(df[c], errors="coerce")
-    df["ts"] = pd.to_datetime(pd.to_numeric(df["ts"]), unit="s", utc=True)
-    return df.sort_values("ts").dropna().reset_index(drop=True)
-
-def indicators(df):
-    d = df.copy()
-    c, h, l = d.close, d.high, d.low
-    d["ema9"] = c.ewm(span=9, adjust=False).mean()
-    d["ema21"] = c.ewm(span=21, adjust=False).mean()
-    d["ema200"] = c.ewm(span=200, adjust=False).mean()
-    delta = c.diff()
-    gain = delta.clip(lower=0).ewm(alpha=1/14, adjust=False).mean()
-    loss = (-delta.clip(upper=0)).ewm(alpha=1/14, adjust=False).mean()
-    rs = gain / loss.replace(0, np.nan)
-    d["rsi"] = 100 - (100 / (1 + rs))
-    ema12 = c.ewm(span=12, adjust=False).mean()
-    ema26 = c.ewm(span=26, adjust=False).mean()
-    d["macd"] = ema12 - ema26
-    d["macd_signal"] = d.macd.ewm(span=9, adjust=False).mean()
-    tr = pd.concat([(h-l), (h-c.shift()).abs(), (l-c.shift()).abs()], axis=1).max(axis=1)
-    d["atr"] = tr.ewm(alpha=1/14, adjust=False).mean()
-    up = h.diff()
-    down = -l.diff()
-    plus_dm = pd.Series(np.where((up > down) & (up > 0), up, 0), index=d.index)
-    minus_dm = pd.Series(np.where((down > up) & (down > 0), down, 0), index=d.index)
-    atr = tr.ewm(alpha=1/14, adjust=False).mean().replace(0, np.nan)
-    plus_di = 100 * plus_dm.ewm(alpha=1/14, adjust=False).mean() / atr
-    minus_di = 100 * minus_dm.ewm(alpha=1/14, adjust=False).mean() / atr
-    dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
-    d["adx"] = dx.ewm(alpha=1/14, adjust=False).mean()
-    d["plus_di"], d["minus_di"] = plus_di, minus_di
-    d["vol_ma20"] = d.volume.rolling(20).mean()
-    return d
-
-def candle_pattern(d):
-    x = d.iloc[-1]
-    body = abs(x.close - x.open)
-    rng = max(x.high - x.low, 1e-12)
-    lower = min(x.open, x.close) - x.low
+.low
     upper = x.high - max(x.open, x.close)
     if lower > body * 2 and upper < body * 1.2 and x.close > x.open:
         return "Hammer bullish"
@@ -227,4 +140,4 @@ except Exception as e:
     st.caption("Periksa koneksi internet atau coba beberapa saat lagi.")
 
 st.divider()
-st.caption("Catatan: sinyal berbasis indikator teknikal, bukan kepastian arah harga. Entry/SL/TP adalah estimasi ATR, bukan instruksi transaksi. Uji dahulu dengan akun simulasi; risiko leverage dan likuidasi tidak dihitung oleh scanner.")
+st.caption("Catatan: sinyal berbasis indikator teknikal, bukan kepastian arah harga. Entry/SL/TP adalah estimasi ATR, bukan instruksi transaksi. Uji dahulu dengan akun simulasi; risiko leverage dan likuidasi tidak dihitung oleh scer.")

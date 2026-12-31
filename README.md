@@ -1,4 +1,4 @@
-# Signal Crypto AI V4
+# Signal Crypto AI V5.1
 
 Aplikasi scanner spot Gate.io untuk seluruh pair USDT yang lolos filter.
 
